@@ -609,6 +609,26 @@ input,textarea,select{font:inherit;color:inherit}
 .sheet::-webkit-scrollbar{display:none}
 .sheet.on{transform:none;visibility:visible;transition:transform .45s cubic-bezier(.25,1.15,.4,1)}
 .sheet:not(.on){pointer-events:none}
+/* New To-Do: one floating line right above the keyboard, not a sheet. It fades in where it stands, so it can take
+   the focus (and bring the keyboard up) within the tap itself. */
+.sheet.line{
+  bottom:calc(var(--sab) + 8px);height:58px;padding:0 10px 0 18px;border-radius:20px;display:flex;align-items:center;gap:13px;overflow:hidden;
+  opacity:0;transform:translateY(14px);transition:opacity .18s, transform .25s, visibility 0s .25s;
+}
+.sheet.line.on{opacity:1;transform:none;transition:opacity .18s, transform .35s cubic-bezier(.25,1.15,.4,1), bottom .25s cubic-bezier(.2,.9,.3,1)}
+.kb-open .sheet.line{bottom:calc(var(--kb, 0px) + 8px)}
+.sheet.line .grabber{display:none}
+.scrim.on:has(~ .sheet.line.on){opacity:.5}
+.nl-ring{flex:none;width:22px;height:22px;border-radius:50%;border:1.6px solid var(--check-border)}
+.nl-in{flex:1;min-width:0;height:100%;border:0;outline:0;padding:0;background:transparent;font-size:18px;font-weight:500;letter-spacing:-.01em;caret-color:var(--accent)}
+.nl-in::placeholder{color:var(--text-3)}
+/* the arrow sleeps until there is a title */
+.nl-go{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);
+  transition:background .2s, color .2s, transform .25s cubic-bezier(.3,1.5,.5,1)}
+.nl-go::before{content:"";position:absolute;inset:-4px}
+.nl-go svg{width:19px;height:19px}
+.nl-go:disabled{background:var(--pill);color:var(--text-3)}
+.nl-go:active{transform:scale(.9)}
 .grabber{width:28px;height:3px;border-radius:0;background:var(--sage);margin:4px auto 14px}
 /* 3 columns with equal sides, so the title is always centred whatever the buttons' widths */
 .sheet-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin-bottom:8px;gap:8px}
@@ -1028,6 +1048,7 @@ const IC = {
   orbit: sv('<circle cx="12" cy="12" r="7.5"/><circle cx="17.3" cy="6.7" r="2.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2"/>'),
   forecast:sv('<rect x="3.8" y="4.4" width="16.4" height="15.8" rx="3"/><path d="M3.8 9.3h16.4M8.2 2.8v3.2M15.8 2.8v3.2"/><g fill="currentColor" stroke="none"><rect x="7" y="12.2" width="2.6" height="2.6" rx=".5"/><rect x="10.7" y="12.2" width="2.6" height="2.6" rx=".5"/><rect x="14.4" y="12.2" width="2.6" height="2.6" rx=".5"/><rect x="7" y="15.9" width="2.6" height="2.6" rx=".5"/><rect x="10.7" y="15.9" width="2.6" height="2.6" rx=".5"/></g>'),
   plus: sv('<path d="M12 5v14M5 12h14"/>'),
+  up: sv('<path d="M12 19V5.5M6 11l6-6 6 6"/>', 'style="stroke-width:2.3"'),
   search: sv('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
   // the two tabs: a pencil for Notes, a ticked square for To-do
   tabNotes: sv('<path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="m13 7 4 4"/>'),
@@ -1900,8 +1921,9 @@ function dropNote(now=false){
 }
 
 let sheetClose=null, sheetBack=null;
-function openSheet(html, mount, onClose){
+function openSheet(html, mount, onClose, line=false){
   const sh=document.getElementById('sheet'), sc=document.getElementById('scrim');
+  sh.classList.toggle('line', line);
   sh.innerHTML=`<div class="grabber"></div>`+html;
   sc.dataset.mode='sheet'; sc.style.background='';
   document.getElementById('phone').classList.add('sheet-open');
@@ -1937,7 +1959,7 @@ document.getElementById('scrim').addEventListener('click', ()=>{
   sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
 })();
 
-/* ---------- task editor (shared by quick-add and task card) ---------- */
+/* ---------- task card: everything about a to-do; a new one starts as a single line, see quickAdd ---------- */
 function whenChips(cur){
   const opts=[['today',t('today'),IC.starFill],['evening',t('evening').split(' ').pop(),IC.moon],[dayISO(1),t('tomorrow'),'']];
   const isCustom = isDate(cur) && cur!==dayISO(1);
@@ -1952,11 +1974,10 @@ function datePickChip(attr, value, label){
 function projectOptions(sel){
   return `<option value="">${esc(t('noProject'))}</option>` + Pjs().map(p=>`<option value="${p.id}" ${sel===p.id?'selected':''}>${esc(tr(p.title))}</option>`).join('');
 }
-function editorHTML(x, isNew){
+function editorHTML(x){
   return `
   <div class="sheet-head">
-    ${isNew? `<button class="sbtn ico" data-x="cancel" aria-label="${t('cancel')}">${IC.close}</button><h2>${t('newTask')}</h2><button class="sbtn ico primary" data-x="save" aria-label="${t('save')}" ${tr(x.title)?'':'disabled'}>${IC.check}</button>`
-           : `<button class="sbtn danger" data-x="delete">${IC.trash.replace('<svg','<svg width="18" height="18"')}</button><h2></h2><button class="sbtn primary" data-x="close">${t('done')}</button>`}
+    <button class="sbtn danger" data-x="delete">${IC.trash.replace('<svg','<svg width="18" height="18"')}</button><h2></h2><button class="sbtn primary" data-x="close">${t('done')}</button>
   </div>
   <textarea class="field f-title" rows="1" data-f="title" placeholder="${esc(t('taskTitle'))}">${esc(tr(x.title))}</textarea>
   <textarea class="field f-notes" rows="2" data-f="notes" placeholder="${esc(t('notes'))}">${esc(tr(x.notes))}</textarea>
@@ -1969,11 +1990,11 @@ function editorHTML(x, isNew){
     <div class="opt">${IC.flag}<div class="wrap" data-dlwrap></div></div>
   </div>`;
 }
-function mountEditor(sh, x, isNew){
-  const sync=()=>{ if(!isNew) save(); const s=sh.querySelector('[data-x="save"]'); if(s) s.disabled=!String(tr(x.title)).trim(); };
+function mountEditor(sh, x){
+  const sync=()=>save();
   const auto = ta => { ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
   sh.querySelectorAll('textarea').forEach(ta=>{ auto(ta); ta.addEventListener('input',()=>{ auto(ta); x[ta.dataset.f]=ta.value; sync(); }); });
-  sh.querySelector('.f-title').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); if(isNew && String(x.title).trim()) commitNew(x); else if(!isNew) closeSheet(); } });
+  sh.querySelector('.f-title').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); closeSheet(); } });
   sh.querySelector('[data-f="projectId"]').addEventListener('change', e=>{ x.projectId=e.target.value||null; x.headingId=null; sync(); });
   const dlWrap=sh.querySelector('[data-dlwrap]');
   const drawDl=()=>{
@@ -2005,35 +2026,40 @@ function mountEditor(sh, x, isNew){
   };
   drawCl();
   sh.querySelector('[data-x="add-cl"]').onclick=()=>{ x.checklist.push({id:uid(),text:'',done:false}); drawCl(true); sync(); };
-  sh.querySelector('[data-x="cancel"]')?.addEventListener('click', closeSheet);
   sh.querySelector('[data-x="close"]')?.addEventListener('click', closeSheet);
-  sh.querySelector('[data-x="save"]')?.addEventListener('click', ()=>commitNew(x));
   sh.querySelector('[data-x="delete"]')?.addEventListener('click', ()=>{
     const idx=S.tasks.indexOf(x); S.tasks.splice(idx,1);
     if(String(tr(x.title)).trim()) toTrash('task',[x]);
     closeSheet();
     toast(t('deleted'), t('undo'), ()=>{ outOfTrash([x]); S.tasks.splice(idx,0,x); render(); });
   });
-  if(isNew) focusSoon(sh.querySelector('.f-title'));
 }
-function commitNew(x){
-  x.title=String(x.title).trim(); if(!x.title) return;
-  x.checklist=x.checklist.filter(c=>String(tr(c.text)).trim());
-  S.tasks.push(x); S.openShut=false; closeSheet(); // a new to-do is always seen
-}
+/* New To-Do: just the title. The line stays for the next one; an empty Enter, a tap outside or Back puts it away.
+   Day, tags, notes and the rest are set on the task card. */
 function quickAdd(preset={}){
   const r=route();
-  const x={id:'t'+uid(), title:'', notes:'', projectId:null, headingId:null, when:null, deadline:null, tags:[], checklist:[], done:false, doneAt:null, spaceId:curSp()};
-  if(r.v==='project'){ x.projectId=r.id; }
-  Object.assign(x, preset);
-  openSheet(editorHTML(x,true), sh=>mountEditor(sh,x,true));
+  openSheet(`<span class="nl-ring"></span><input class="nl-in" placeholder="${esc(t('taskTitle'))}" aria-label="${esc(t('newTask'))}" enterkeyhint="done" autocomplete="off">
+    <button class="nl-go" aria-label="${esc(t('save'))}" disabled>${IC.up}</button>`, sh=>{
+    const inp=sh.querySelector('.nl-in'), go=sh.querySelector('.nl-go');
+    const add=()=>{
+      const title=inp.value.trim(); if(!title) return;
+      S.tasks.push({id:'t'+uid(), title, notes:'', projectId:r.v==='project'?r.id:null, headingId:null, when:null, deadline:null, tags:[], checklist:[], done:false, doneAt:null, spaceId:curSp(), ...preset});
+      S.openShut=false; // a new to-do is always seen
+      inp.value=''; go.disabled=true; render();
+    };
+    inp.oninput=()=>{ go.disabled=!inp.value.trim(); };
+    inp.onkeydown=e=>{ if(e.key!=='Enter' || e.isComposing) return; e.preventDefault(); inp.value.trim() ? add() : closeSheet(); };
+    go.onpointerdown=e=>e.preventDefault(); // the keyboard stays up
+    go.onclick=()=>{ add(); inp.focus({preventScroll:true}); };
+    inp.focus({preventScroll:true}); // at once, not focusSoon: iOS opens the keyboard only from within the tap
+  }, null, true);
 }
 function openTask(id){
   const x=TK(id); if(!x) return;
   // demo data is bilingual; once edited, a field becomes a plain string
   ['title','notes'].forEach(k=>{ if(typeof x[k]==='object' && x[k]) x[k]=tr(x[k]); });
   x.checklist.forEach(c=>{ if(typeof c.text==='object') c.text=tr(c.text); });
-  openSheet(editorHTML(x,false), sh=>mountEditor(sh,x,false));
+  openSheet(editorHTML(x), sh=>mountEditor(sh,x));
 }
 
 function newHeadingSheet(pid){
