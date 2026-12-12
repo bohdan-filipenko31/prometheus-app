@@ -167,7 +167,7 @@ input,textarea,select{font:inherit;color:inherit}
 .gbtn.vbtn .vchev{width:13px;height:13px;color:var(--text-2)}
 
 /* =========================================================
-   Bottom bar: a floating Liquid Glass capsule + "+" button. A glass droplet (the lens)
+   Bottom bar: one floating Liquid Glass capsule, tabs and search. A glass droplet (the lens)
    flows between the tabs. Glass is used only here; sheets and menus stay paper.
    ========================================================= */
 .dock{
@@ -204,7 +204,7 @@ input,textarea,select{font:inherit;color:inherit}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   color:var(--text);white-space:nowrap;transition:color .3s;
 }
-.tab svg{width:23px;height:23px;flex:none;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}
+.tab svg{width:23px;height:23px;flex:none;transition:transform .3s cubic-bezier(.22,.9,.3,1)}
 .tab span{font-family:var(--mono);font-size:9.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase}
 .tab.active{color:var(--accent)}
 .tab.active svg{transform:scale(1.06)}
@@ -217,23 +217,24 @@ input,textarea,select{font:inherit;color:inherit}
 /* the lens: a glass droplet that flows between tabs */
 .lens{
   position:absolute;z-index:1;top:5px;bottom:5px;left:0;width:60px;border-radius:var(--r-lens);pointer-events:none;
-  transition:transform .55s cubic-bezier(.28,1.45,.45,1), width .55s cubic-bezier(.28,1.45,.45,1);
+  transition:transform .38s cubic-bezier(.22,.9,.3,1), width .38s cubic-bezier(.22,.9,.3,1); /* glides and stops, no bounce */
 }
 .lens i{position:absolute;inset:0;border-radius:inherit;display:block;background:var(--lens-bg);box-shadow:var(--lens-shadow)}
 .lens i::after{ /* tiny highlight */
   content:"";position:absolute;left:18%;right:18%;top:2px;height:40%;border-radius:999px;
   background:linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0));opacity:var(--lens-glint);
 }
-.lens.jelly i{animation:jelly .55s cubic-bezier(.3,1.2,.5,1)}
+/* dark: plain graphite that lets a little of the glass through, no highlight */
+:root[data-theme="dark"] .lens i{background:color-mix(in srgb, color-mix(in srgb, var(--text) 20%, var(--bg)) 60%, transparent);box-shadow:none}
+:root[data-theme="dark"] .lens i::after{display:none}
+.lens.jelly i{animation:jelly .38s ease-out}
 /* the lens picked up by the finger: it swells a little while it is dragged between the tabs */
 .capsule{touch-action:none}
-.lens i{transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.lens i{transition:transform .25s cubic-bezier(.22,.9,.3,1)}
 .lens.held i{transform:scale(1.1,1.06)}
 @keyframes jelly{
-  0%{transform:scale(1,1)}
-  30%{transform:scale(1.28,.84)}
-  60%{transform:scale(.94,1.06)}
-  100%{transform:scale(1,1)}
+  0%, 100%{transform:none}
+  40%{transform:scale(1.08,.96)}
 }
 /* the search field: the rest of the bar, and the search input itself */
 .sfield{flex:1;min-width:0;height:100%;border-radius:var(--r-dock);display:flex;align-items:center;gap:11px;padding:0 14px 0 20px;color:var(--text-3);cursor:text}
@@ -247,6 +248,17 @@ input,textarea,select{font:inherit;color:inherit}
 .sfield .x svg{width:14px;height:14px}
 #capsule{flex:none;width:128px;transition:width .32s cubic-bezier(.2,.9,.3,1)}
 .tab{transition:color .3s, opacity .2s}
+/* one capsule: the tabs and the field share a single pane of glass (.joint) with a hairline between them.
+   In Search the pane fades out and the two parts, now "back" and the field, get glass of their own. */
+.dock{gap:0}
+.dock .joint{position:absolute;inset:0;border-radius:var(--r-dock);pointer-events:none;transition:opacity .2s}
+.dock::after{content:"";position:absolute;left:130px;top:17px;bottom:17px;width:1px;background:var(--line);pointer-events:none;transition:opacity .2s}
+.phone:not(.searching) :is(#capsule, #sfield){background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+/* off, not just transparent: their blend mode would otherwise cut .joint off from the page and it would stop blurring */
+.phone:not(.searching) :is(#capsule, #sfield)::before, .phone:not(.searching) :is(#capsule, #sfield)::after{content:none}
+#sfield{transition:margin .32s cubic-bezier(.2,.9,.3,1)}
+.searching #sfield{margin-left:10px}
+.searching .joint, .searching .dock::after{opacity:0}
 /* Search is a screen of its own: the tabs fold into a round "back" button and the field takes the room.
    The top buttons fade away, and the bar rides on top of the keyboard. */
 .sback{position:absolute;z-index:3;inset:0;border-radius:inherit;display:grid;place-items:center;color:var(--text);
@@ -833,6 +845,7 @@ button.srow:active{background:var(--pill)}
   <div class="topbar" id="topbar"></div>
 
   <nav class="dock" id="dock">
+    <div class="joint glass lg" aria-hidden="true"></div>
     <div class="capsule glass lg" id="capsule">
       <button class="expand" id="expand" data-a="expand">
         <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="7.5" height="7.5" rx="2.2"/><rect x="15.5" y="5" width="7.5" height="7.5" rx="2.2"/><rect x="5" y="15.5" width="7.5" height="7.5" rx="2.2"/><rect x="15.5" y="15.5" width="7.5" height="7.5" rx="2.2"/></svg>
